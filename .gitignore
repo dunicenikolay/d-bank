@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+web/node_modules/
+web/dist/
+*.pyc
+.DS_Store
+bank/ledger_pb2*.py
+*.tsbuildinfo

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="urn:dbank:limits" elementFormDefault="qualified">
+  <xsd:element name="CheckLimit">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="trace_id" type="xsd:string"/>
+        <xsd:element name="amount" type="xsd:long"/>
+        <xsd:element name="limit" type="xsd:long"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+  <xsd:element name="CheckLimitResponse">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="trace_id" type="xsd:string"/>
+        <xsd:element name="allowed" type="xsd:boolean"/>
+        <xsd:element name="reason" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

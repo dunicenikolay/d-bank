@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D-Bank · Лаборатория QA</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:#f3f5fa;color:#142340;font:15px/1.5 system-ui,sans-serif}
+header{background:#101f3e;color:white}header>div,main{max-width:1220px;margin:auto;padding:21px 28px}
+.row,.line,header>div{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.line,header>div{justify-content:space-between}a{color:#2958d4;text-decoration:none}header a{color:white}
+.brand{font-weight:760;font-size:21px;letter-spacing:-.7px}.brand i{font-style:normal;background:#4169ff;border-radius:10px;padding:4px 11px;margin-right:9px}
+header .caption{color:#b4c6ef;font-size:14px;margin-left:12px;font-weight:450;letter-spacing:0}
+h1,h2,p{margin:0}h1{font-size:31px;letter-spacing:-1px;margin:12px 0 6px}h2{font-size:18px;margin:0 0 8px;letter-spacing:-.4px}
+p,small{color:#556781}section{background:white;border:1px solid #dfe5ef;border-radius:18px;padding:22px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.grid>section{display:flex;flex-direction:column;gap:12px}.grid form{flex:1}
+label{display:flex;flex-direction:column;gap:5px;font-weight:550;font-size:13px;flex:1 1 125px;min-width:0}
+input,select,button{font:inherit;padding:10px 12px;border:1px solid #ccd5e4;border-radius:10px;min-height:43px;background:white;color:inherit;min-width:0;max-width:100%}
+button{font-weight:600;cursor:pointer;background:#eef3ff;color:#1848bd;border-color:transparent;font-size:14px}button:hover{background:#dce7ff}button:disabled{opacity:.52}
+.primary{background:#2656dc;color:white}.primary:hover{background:#1642b1}
+.danger{background:#fff0eb;color:#ad3217}form.row{align-items:flex-end}.formset{display:flex;flex-wrap:wrap;gap:12px}
+#note{margin:15px 0;padding:13px 15px;border-radius:11px;color:#23479a;background:#e6eeff;overflow-wrap:anywhere}#note.error{color:#9e331a;background:#ffe8e5}
+.metrics{display:grid;grid-template-columns:2fr repeat(3,1fr);margin:18px 0 0;gap:16px}
+.metrics b{display:block;font-size:21px;font-weight:630;letter-spacing:-.5px}
+.badge{color:#2357be;background:#e7eeff;font:600 13px ui-monospace,monospace;padding:7px 12px;border-radius:30px}
+.table{overflow:auto;max-height:490px;margin-top:16px}
+table{width:100%;border-collapse:collapse;font:13px/1.5 ui-monospace,monospace;text-align:left}
+th{position:sticky;top:0;background:#f1f5fb;color:#50627e}td,th{padding:10px 13px;border-bottom:1px solid #e8ebf3;white-space:nowrap}td:last-child{white-space:normal;min-width:180px;overflow-wrap:anywhere}
+.log{margin:16px 0}.log label{flex:2 1 220px}.sub{font-size:13px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}header>div,main{padding:16px}section{padding:16px}.metrics{grid-template-columns:1fr 1fr}.brand .caption{display:none}h1{font-size:26px}}
+</style></head>
+<body><header><div><div class="brand"><i>D</i>D-Bank <span class="caption">Лаборатория QA</span></div><nav class="row"><a href="/docs" target="_blank" rel="noopener">Swagger ↗</a><a href="/" id="bank" target="_blank" rel="noopener">Открыть банк ↗</a></nav></div></header>
+<main><div class="line"><h1>Управление стендом</h1><span id="badge" class="badge">Нет подключения</span></div>
+<p>Выбери свой набор данных. Все действия на этой странице относятся только к нему.</p>
+<div id="note" role="status">Ключ для локального запуска указан в README банка.</div>
+<section>
+<form id="connect" class="row"><label>Набор данных<input id="lab" value="demo" required pattern="[A-Za-z0-9_\-]{1,64}"></label>
+<label>Ключ панели<input id="key" type="password" placeholder="X-Lab-Key" autocomplete="off" required></label>
+<button class="primary">Обновить состояние</button></form>
+<div class="metrics" id="metrics" hidden><div><small>Время банка · UTC</small><b id="now">—</b></div><div><small>Операции</small><b id="count">—</b></div><div><small>В обработке</small><b id="pending">—</b></div><div><small>Уведомления</small><b id="sent">—</b></div></div>
+</section>
+<div class="grid">
+<section><h2>Подготовка данных</h2><p>При сбросе все операции этого набора будут удалены, а его пользователям потребуется войти заново.</p>
+<form class="row" id="reset"><label>Сборка<select id="version"><option>stable</option><option>rc1</option><option>rc2</option><option>rc3</option><option>rc4</option><option>rc5</option></select></label>
+<label>Начальные данные<select id="demo"><option value="yes">Демо с историей</option><option value="no">Чистые счета</option></select></label>
+<button class="danger">Создать / сбросить</button></form>
+<form class="row" id="seed"><label>Архивных переводов<input id="n" type="number" value="100" min="1" max="5000" required></label><button>Добавить в историю</button></form>
+</section>
+<section><h2>Ошибки и задержки</h2><p>Выбери условия следующей проверки. Чтобы вернуть сервисы в норму, восстанови настройки.</p>
+<form id="settings"><div class="formset"><label>Проверка лимита<select id="soap"><option value="allow">По лимиту</option><option value="deny">Всегда отказ</option><option value="fault">SOAP Fault</option><option value="delay">Тайм-аут</option><option value="offline">Сервис недоступен</option></select></label>
+<label>Уведомления<select id="notify"><option value="normal">Доставлять</option><option value="retry">Сбой первой доставки</option><option value="down">Сервис недоступен</option></select></label>
+<label>История<select id="pause"><option value="no">Обновлять</option><option value="yes">Приостановить</option></select></label></div>
+<div class="row" style="margin-top:16px"><button class="primary">Применить</button><button type="button" id="restore">Восстановить</button></div></form></section>
+<section><h2>Новый клиент</h2>
+<form id="customer"><div class="formset">
+<label>Имя и фамилия<input id="display" required value="Вера Орлова"></label><label>Телефон<input id="phone" required value="+79000000011"></label>
+<label>Логин<input id="login" required value="vera"></label><label>Учебный пароль<input id="password" type="password" required value="demo1234" autocomplete="new-password"></label>
+<label>Номер счёта<input id="acct" required value="V11"></label><label>Остаток в копейках<input id="balance" type="number" value="500000" min="0" required></label>
+</div><button style="margin-top:16px">Добавить клиента</button></form></section>
+<section><h2>Время и повторная доставка</h2>
+<p>Перевод часов затрагивает сессии, коды и отложенные платежи. Вернуть часы к началу можно сбросом набора.</p>
+<form id="advance" class="row"><label>Сдвиг в секундах<input id="seconds" type="number" min="1" max="31536000" value="301" required></label><button>Перевести часы вперёд</button></form>
+<p class="sub">Повтор отправляет прежнее событие с тем же идентификатором. Выбери завершённый перевод, созданный в банке.</p>
+<form id="repeat" class="row"><label>Номер перевода<input id="transfer" placeholder="TR-…" required></label><button>Повторить событие</button></form></section>
+</div>
+<section class="log"><div class="line"><h2>Наблюдения</h2><div class="row"><button id="codes">Коды подтверждения</button><button id="notifications">Уведомления</button></div></div>
+<form id="traces" class="row"><label>Трасса<input id="trace" placeholder="Все события или точный trace_id"></label><button class="primary">Показать события</button></form>
+<div class="table" id="log" aria-live="polite"></div></section>
+</main>
+<script>
+const el=id=>document.getElementById(id), val=id=>el(id).value.trim();
+el('lab').value=new URLSearchParams(location.search).get('lab_id')||'demo';
+el('key').value=sessionStorage.getItem('lab-key')||'';
+function updateLink(){el('bank').href='/?lab_id='+encodeURIComponent(val('lab'))}
+updateLink();
+el('lab').oninput=()=>{updateLink();el('metrics').hidden=true;el('badge').textContent='Подключите набор';el('log').replaceChildren();for(const id of ['count','now','sent','pending'])el(id).textContent='—'}
+function note(s,bad=false){el('note').className=bad?'error':'';el('note').textContent=s}
+async function call(path,body,method){
+ if(!val('key'))throw Error('Введите ключ панели QA.');
+ const r=await fetch('/lab/'+path,{method:method||(body?'POST':'GET'),headers:{'X-Lab-Key':val('key'),'X-Lab-Id':val('lab'),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const j=await r.json();if(!r.ok)throw Error((j.error?.message||'Ошибка запроса')+' '+(j.error?.fields||[]).map(x=>x.field).join(', '));
+ sessionStorage.setItem('lab-key',val('key'));return j
+}
+function show(data){
+ const table=document.createElement('table'), log=el('log');log.replaceChildren();
+ if(!data.items.length){log.textContent='Записей пока нет.';return}
+ const keys=Object.keys(data.items[0]);const row=table.createTHead().insertRow();
+ for(const k of keys){const h=document.createElement('th');h.textContent=k;row.append(h)}
+ const body=table.createTBody();for(const rec of data.items){const tr=body.insertRow();for(const k of keys){const value=rec[k];tr.insertCell().textContent=typeof value==='object'?JSON.stringify(value):String(value)}}
+ log.append(table)
+}
+async function refreshStatus(){
+ const info=await call('status');el('badge').textContent=info.id+' · '+info.mode+' · '+info.version;
+ el('metrics').hidden=false;el('now').textContent=info.now.slice(0,19).replace('T',' ');el('count').textContent=info.transfers;el('pending').textContent=info.pending;el('sent').textContent=info.notifications;
+ el('version').value=info.version;el('soap').value=info.soap_mode;el('notify').value=info.notify_mode;el('pause').value=info.history_paused?'yes':'no'
+}
+function bind(id,action){
+ const elem=el(id);elem.addEventListener(elem.tagName==='FORM'?'submit':'click',async e=>{
+ e.preventDefault();const button=e.submitter||elem;button.disabled=true;
+ try{const msg=await action();if(msg===false)return;await refreshStatus();note(msg||'Состояние набора обновлено.')}
+ catch(err){note(err.message,true)}finally{button.disabled=false}
+ })
+}
+bind('connect',async()=>{});
+bind('reset',async()=>{if(!confirm('Пересоздать набор «'+val('lab')+'» и удалить его текущие данные?'))return false;await call('reset',{version:val('version'),demo:val('demo')==='yes'});el('log').replaceChildren();return 'Набор готов. Войдите в банк заново.'});
+bind('settings',async()=>{await call('settings',{soap_mode:val('soap'),notify_mode:val('notify'),history_paused:val('pause')==='yes'},'PATCH');return 'Условия проверки применены.'});
+bind('restore',async()=>{await call('settings',{soap_mode:'allow',notify_mode:'normal',history_paused:false},'PATCH');return 'Обычный режим восстановлен.'});
+bind('seed',async()=>{const r=await call('seed',{count:+val('n')});return 'Добавлено переводов — '+r.added});
+bind('customer',async()=>{const r=await call('customers',{login:val('login'),password:el('password').value,name:val('display'),phone:val('phone'),account_id:val('acct'),balance:+val('balance')});return 'Создан счёт '+r.account_id});
+bind('advance',async()=>{await call('advance',{seconds:+val('seconds')});return 'Время изменено.'});
+bind('repeat',async()=>{const r=await call('redeliver',{transfer_id:val('transfer')});el('trace').value=r.trace_id;return 'Событие отправлено повторно. Проверьте трассу.'});
+for(const k of ['codes','notifications','traces'])bind(k,async()=>{show(await call(k+(k==='traces'&&val('trace')?'/'+encodeURIComponent(val('trace')):'')));return 'Данные получены.'});
+if(val('key'))el('connect').requestSubmit();
+</script></body></html>

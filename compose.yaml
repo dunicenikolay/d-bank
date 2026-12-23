@@ -1,0 +1,41 @@
+name: dbank-lite
+services:
+  pg:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dbank
+      POSTGRES_USER: dbank
+      POSTGRES_PASSWORD: local-dbank
+    ports: ["127.0.0.1:${DBANK_PG_PORT:-55438}:5432"]
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U dbank -d dbank"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.2
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    image: dbank-edu:local
+    build: .
+    environment:
+      DATABASE_URL: postgresql://dbank:local-dbank@pg:5432/dbank
+      REDIS_URL: redis://redis:6379/0
+      LAB_KEY: ${DBANK_LAB_KEY:-local-qa}
+      DBANK_MODE: lite
+    ports: ["127.0.0.1:${DBANK_PORT:-8780}:8780"]
+    depends_on:
+      pg: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8780/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 18
+volumes:
+  pg-data:

@@ -1,0 +1,90 @@
+name: dbank-full
+x-env: &env
+  DATABASE_URL: postgresql://dbank:local-dbank@pg:5432/dbank
+  REDIS_URL: redis://redis:6379/0
+  DBANK_MODE: full
+  SOAP_URL: http://limits:8781
+  LEDGER_ADDR: ledger:50051
+  MONGO_URL: mongodb://mongo:27017
+  KAFKA_BOOTSTRAP: kafka:9092
+x-python: &python
+  image: dbank-edu:local
+  pull_policy: never
+  environment: *env
+  depends_on:
+    pg: {condition: service_healthy}
+    redis: {condition: service_healthy}
+services:
+  mongo:
+    image: mongo:7.0
+    ports: ["127.0.0.1:27038:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
+      interval: 30s
+      start_period: 45s
+      start_interval: 5s
+      timeout: 6s
+      retries: 30
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:19098
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:19098
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms128m"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports: ["127.0.0.1:19098:19098"]
+    volumes: [broker-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL","/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 6s
+      timeout: 10s
+      retries: 20
+  limits:
+    <<: *python
+    command: ["python","-m","bank.limits"]
+    ports: ["127.0.0.1:8781:8781"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8781/health')"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+  ledger:
+    <<: *python
+    command: ["python","-m","bank.ledger"]
+    ports: ["127.0.0.1:50051:50051"]
+    healthcheck:
+      test: ["CMD","python","-c","import socket; socket.create_connection(('127.0.0.1',50051),3)"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+  api:
+    environment: *env
+    depends_on:
+      mongo: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      ledger: {condition: service_healthy}
+      limits: {condition: service_healthy}
+  worker:
+    <<: *python
+    command: ["python","-m","bank.worker"]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: on-failure
+volumes:
+  mongo-data:
+  broker-data:

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions name="DBankLimits" targetNamespace="urn:dbank:limits"
+                  xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:tns="urn:dbank:limits">
+  <wsdl:types>
+    <xsd:schema>
+      <xsd:import namespace="urn:dbank:limits" schemaLocation="limits.xsd"/>
+    </xsd:schema>
+  </wsdl:types>
+  <wsdl:message name="CheckLimitInput">
+    <wsdl:part name="parameters" element="tns:CheckLimit"/>
+  </wsdl:message>
+  <wsdl:message name="CheckLimitOutput">
+    <wsdl:part name="parameters" element="tns:CheckLimitResponse"/>
+  </wsdl:message>
+  <wsdl:portType name="LimitsPortType">
+    <wsdl:operation name="CheckLimit">
+      <wsdl:input message="tns:CheckLimitInput"/>
+      <wsdl:output message="tns:CheckLimitOutput"/>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="LimitsBinding" type="tns:LimitsPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="CheckLimit">
+      <soap:operation soapAction="urn:dbank:limits:CheckLimit"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="DBankLimits">
+    <wsdl:port name="LimitsPort" binding="tns:LimitsBinding">
+      <soap:address location="http://127.0.0.1:8781/limits"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

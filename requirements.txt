@@ -1,0 +1,16 @@
+fastapi==0.122.0
+uvicorn[standard]==0.38.0
+psycopg[binary]==3.2.12
+redis==7.0.1
+httpx==0.28.1
+graphql-core==3.2.7
+grpcio==1.76.0
+grpcio-tools==1.76.0
+protobuf==6.33.6
+setuptools==80.9.0
+defusedxml==0.7.1
+pymongo==4.15.5
+confluent-kafka==2.12.2
+reportlab==4.4.5
+pytest==8.4.2
+websockets==15.0.1

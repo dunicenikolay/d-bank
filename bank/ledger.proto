@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package dbank.ledger;
+
+service Ledger {
+  rpc Quote(TransferInput) returns (QuoteResponse);
+  rpc Create(CreateRequest) returns (CreateResponse);
+  rpc Confirm(ConfirmRequest) returns (Transfer);
+  rpc Cancel(TransferRef) returns (Transfer);
+  rpc DemoCode(TransferRef) returns (DemoCodeResponse);
+}
+
+message TransferInput {
+  string sender = 1;
+  string recipient = 2;
+  int64 amount = 3;
+  optional string scheduled_at = 4;
+}
+
+message QuoteResponse {
+  string recipient = 1;
+  string name = 2;
+  int64 amount = 3;
+  int64 fee = 4;
+  int64 total = 5;
+}
+
+message CreateRequest {
+  TransferInput transfer = 1;
+  string idempotency_key = 2;
+}
+
+message CreateResponse {
+  Transfer transfer = 1;
+  bool replay = 2;
+}
+
+message TransferRef {
+  string id = 1;
+}
+
+message ConfirmRequest {
+  string id = 1;
+  string code = 2;
+}
+
+message DemoCodeResponse {
+  string code = 1;
+}
+
+message Transfer {
+  string id = 1;
+  string trace_id = 2;
+  string sender = 3;
+  string recipient = 4;
+  int64 amount = 5;
+  int64 fee = 6;
+  string status = 7;
+  string created_at = 8;
+  optional string scheduled_at = 9;
+  string expires_at = 10;
+  optional string reason = 11;
+}

@@ -1,0 +1,39 @@
+"""Целое число копеек."""
+scalar Long
+
+type Query {
+  transfer(id: ID!): Transfer
+  history(page: Int = 1, size: Int = 20): TransferPage!
+  accounts: [Account!]!
+}
+
+type TransferPage {
+  items: [Transfer!]!
+  total: Int!
+}
+
+type Transfer {
+  id: ID!
+  trace_id: ID!
+  sender: ID!
+  recipient: ID!
+  amount: Long!
+  fee: Long!
+  status: String!
+  created_at: String!
+  scheduled_at: String
+  expires_at: String
+  reason: String
+  partnerStatus(simulateFailure: Boolean = false): String
+}
+
+type Account {
+  id: ID!
+  owner: ID!
+  title: String!
+  balance: Long!
+  reserved: Long!
+  available: Long!
+  status: String!
+  currency: String!
+}

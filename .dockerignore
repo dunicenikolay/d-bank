@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!requirements.txt
+!bank/
+!bank/**
+!web/
+!web/**
+!tests/
+!tests/**
+**/__pycache__/
+**/.pytest_cache/
+web/node_modules/
+web/dist/
+**/.env
