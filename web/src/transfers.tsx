@@ -166,8 +166,8 @@ function TransferForm({ accounts, accountsLoading, onSelect, updated, template, 
   </div>
 }
 
-export function TransferModal({ id, user, accounts, revision, close, updated }: {
-  id: string; user: User; accounts: Account[]; revision: number; close: () => void; updated: (message: string) => void
+export function TransferModal({ id, user, accounts, revision, close, updated, version }: {
+  id: string; user: User; accounts: Account[]; revision: number; close: () => void; updated: (message: string) => void; version?: string
 }) {
   const path = `/transfers/${encodeURIComponent(id)}`
   const transfer = useResource<Transfer>(path, revision)
@@ -210,7 +210,7 @@ export function TransferModal({ id, user, accounts, revision, close, updated }: 
     {item && <div className="transfer-details">
       <div className="detail-hero"><span className="feature-icon">{item.status === 'COMPLETED' ? <CheckCircle2 size={26} /> : <ArrowLeftRight size={26} />}</span><strong>{money(item.amount)}</strong><Status value={item.status} /></div>
       <dl className="data-list">
-        <div><dt>Со счёта</dt><dd>{item.sender}</dd></div><div><dt>На счёт</dt><dd>{item.recipient}</dd></div><div><dt>Комиссия</dt><dd>{money(item.fee)}</dd></div>
+        <div><dt>Со счёта</dt><dd>{item.sender}</dd></div><div><dt>На счёт</dt><dd>{version === 'ui' && item.status === 'COMPLETED' ? item.sender : item.recipient}</dd></div><div><dt>Комиссия</dt><dd>{money(item.fee)}</dd></div>
         <div><dt>Создан</dt><dd>{fullDate(item.created_at)}</dd></div>
         {item.scheduled_at && <div><dt>Дата исполнения</dt><dd>{fullDate(item.scheduled_at)}</dd></div>}
         {pending && item.expires_at && <div><dt>Код действует до</dt><dd>{fullDate(item.expires_at)}</dd></div>}

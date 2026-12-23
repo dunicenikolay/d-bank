@@ -190,7 +190,10 @@ def _mongo_upsert(lab, row):
     )
 
 
-def _write_history(c, lab, row):
+def _write_history(c, lab, row, version):
+    snapshot = row["snapshot"]
+    if version == "events" and snapshot["sender_owner"] == snapshot["recipient_owner"]:
+        row = {**row, "snapshot": {**snapshot, "amount": snapshot["amount"] + 100}}
     if FULL:
         mongo_history().update_one(*_mongo_upsert(lab, row), upsert=True)
     else:
@@ -254,7 +257,14 @@ def _write_notifications(c, lab, row, version):
     delivery_key = row["id"] if version in ("rc3", "rc5") else row["event_id"]
     count = 0
     for customer in customers:
-        for channel in customer["channels"]:
+        channels = customer["channels"]
+        if (
+            version == "events"
+            and snapshot["status"] == "COMPLETED"
+            and snapshot["sender_owner"] != snapshot["recipient_owner"]
+        ):
+            channels = channels[:1]
+        for channel in channels:
             key = f"{delivery_key}:{customer['login']}:{channel}"
             result = c.execute(
                 """INSERT INTO integration_notifications
@@ -289,7 +299,7 @@ def _process(candidate):
         identifiers = {"event_id": row["event_id"], "delivery_id": row["id"]}
         if not history_done and not config["history_paused"]:
             try:
-                _write_history(c, lab, row)
+                _write_history(c, lab, row, config["version"])
                 history_done = updated = True
                 audit(c, lab, trace, "history.projected", identifiers)
             except PyMongoError:

@@ -320,13 +320,19 @@ def templates(
 ):
     require(user, "client")
     order = "lower(name),id" if sort == "name" else "created_at DESC,id"
+    offset = (page - 1) * size
+    if user["lab_version"] == "rest":
+        if favorite is False:
+            favorite = None
+        if page > 1:
+            offset -= 1
     params = (user["lab_id"], user["login"], q, favorite)
     where = "lab_id=%s AND owner=%s AND strpos(lower(name),lower(%s))>0 AND favorite=COALESCE(%s,favorite)"
     with db() as c:
         total = c.execute("SELECT count(*) AS n FROM templates WHERE " + where, params).fetchone()["n"]
         items = c.execute(
             f"SELECT {TEMPLATE_FIELDS} FROM templates WHERE {where} ORDER BY {order} LIMIT %s OFFSET %s",
-            (*params, size, (page - 1) * size),
+            (*params, size, offset),
         ).fetchall()
     return {"items": items, "total": total}
 

@@ -166,7 +166,8 @@ def _quote(c, lab, customer, version, data):
         fail(409, "RECIPIENT_UNAVAILABLE", "Счёт получателя недоступен для перевода")
     fee = 0
     if destination["owner"] != payer["owner"] and not (version in ("rc1", "rc5") and data.amount == 10_000):
-        fee = max(100, (data.amount + 99) // 100)
+        rounding = 0 if version == "manual" else 99
+        fee = max(100, (data.amount + rounding) // 100)
     return {
         "recipient": destination["id"],
         "name": destination["name"],
@@ -183,17 +184,16 @@ def quote(user, trace, data):
         return _quote(c, lab, _client(customer), info["version"], data)[0]
 
 
-def _replay(c, lab, login, key, data):
+def _replay(c, lab, login, key, data, version):
     existing = c.execute(
         "SELECT * FROM transfers WHERE lab_id = %s AND owner = %s AND idempotency_key = %s",
         (lab, login, key),
     ).fetchone()
     if existing is not None and (
-        existing["sender"],
-        existing["request_recipient"],
-        existing["amount"],
-        existing["scheduled_at"],
-    ) != (data.sender, data.recipient, data.amount, data.scheduled_at):
+        (existing["sender"], existing["request_recipient"], existing["scheduled_at"])
+        != (data.sender, data.recipient, data.scheduled_at)
+        or (version != "api" and existing["amount"] != data.amount)
+    ):
         fail(409, "IDEMPOTENCY_CONFLICT", "Ключ уже использован для другого запроса")
     return existing
 
@@ -209,8 +209,9 @@ def _stored_code(key):
         fail(503, "CODE_UNAVAILABLE", "Хранилище кодов временно недоступно")
 
 
-def _reason_to_reject(c, lab, customer, amount, moment, allowed):
-    if amount > customer["single_limit"]:
+def _reason_to_reject(c, lab, customer, amount, moment, allowed, version):
+    limit = customer["single_limit"]
+    if amount > limit or (version == "manual" and amount == limit):
         return "SINGLE_LIMIT"
     if not allowed:
         return "LIMIT_REJECTED"
@@ -230,7 +231,7 @@ def create(user, trace, data, key):
     with db() as c:
         info, customer = _locked_lab(c, user)
         _client(customer)
-        if existing := _replay(c, lab, login, key, data):
+        if existing := _replay(c, lab, login, key, data, info["version"]):
             return _public(existing), True
         _quote(c, lab, customer, info["version"], data)
         if data.scheduled_at is not None and data.scheduled_at <= now(c, lab):
@@ -242,25 +243,27 @@ def create(user, trace, data, key):
         )
     except HTTPException:
         with db() as c:
-            _locked_lab(c, user)
-            if existing := _replay(c, lab, login, key, data):
+            info, _ = _locked_lab(c, user)
+            if existing := _replay(c, lab, login, key, data, info["version"]):
                 return _public(existing), True
         raise
 
     with db() as c:
         info, customer = _locked_lab(c, user)
         _client(customer)
-        if existing := _replay(c, lab, login, key, data):
+        version = info["version"]
+        if existing := _replay(c, lab, login, key, data, version):
             return _public(existing), True
         moment = now(c, lab)
         if data.scheduled_at is not None and data.scheduled_at <= moment:
             fail(422, "SCHEDULE_IN_PAST", "Время перевода должно быть в будущем")
-        price, payer = _quote(c, lab, customer, info["version"], data)
-        reason = _reason_to_reject(c, lab, customer, data.amount, moment, allowed)
+        price, payer = _quote(c, lab, customer, version, data)
+        reason = _reason_to_reject(c, lab, customer, data.amount, moment, allowed, version)
         status = "REJECTED" if reason else "PENDING_CONFIRMATION"
         transfer_id = uuid4().hex
         if not reason:
-            if payer["balance"] - payer["reserved"] < price["total"]:
+            available = payer["balance"] - payer["reserved"]
+            if available < price["total"] or (version == "api" and available == price["total"]):
                 fail(409, "INSUFFICIENT_FUNDS", "На счёте недостаточно доступных средств")
             c.execute(
                 "UPDATE accounts SET reserved = reserved + %s WHERE lab_id = %s AND id = %s",
@@ -337,10 +340,11 @@ def _set_status(c, row, trace, status, reason=None):
     return row
 
 
-def _release(c, row, debit=0):
+def _release(c, row, debit=0, *, release_fee=True):
+    released = row["amount"] + (row["fee"] if release_fee else 0)
     c.execute(
         "UPDATE accounts SET reserved = reserved - %s, balance = balance - %s WHERE lab_id = %s AND id = %s",
-        (row["amount"] + row["fee"], debit, row["lab_id"], row["sender"]),
+        (released, debit, row["lab_id"], row["sender"]),
     )
 
 
@@ -372,7 +376,8 @@ def _finish(c, info, row, trace, moment):
     if not (info["version"] in ("rc2", "rc5") and amount == 25_000):
         entries.append(("CREDIT", row["recipient"], amount))
     if fee:
-        entries.append(("FEE", None, fee))
+        ledger_fee = fee + 1 if info["version"] == "data" and amount % 100 == 1 else fee
+        entries.append(("FEE", None, ledger_fee))
     with c.cursor() as cursor:
         cursor.executemany(
             """INSERT INTO ledger_entries (lab_id, transfer_id, entry_type, account_id, delta, trace_id, created_at)
@@ -427,7 +432,10 @@ def cancel(user, trace, transfer_id):
         row = _owned_transfer(c, lab, _client(customer), transfer_id)
         row = _advance(c, info, row, trace, now(c, lab))
         if row["status"] in OPEN:
-            _release(c, row)
+            release_fee = (
+                info["version"] not in ("manual", "retest") or row["status"] != "PENDING_CONFIRMATION"
+            )
+            _release(c, row, release_fee=release_fee)
             return _public(_set_status(c, row, trace, "CANCELLED"))
     if row["status"] != "CANCELLED":
         fail(409, "TRANSFER_NOT_CANCELLABLE", "Отмена перевода недоступна")

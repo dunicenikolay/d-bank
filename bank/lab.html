@@ -41,7 +41,7 @@ th{position:sticky;top:0;background:#f1f5fb;color:#50627e}td,th{padding:10px 13p
 </section>
 <div class="grid">
 <section><h2>Подготовка данных</h2><p>При сбросе все операции этого набора будут удалены, а его пользователям потребуется войти заново.</p>
-<form class="row" id="reset"><label>Сборка<select id="version"><option>stable</option><option>rc1</option><option>rc2</option><option>rc3</option><option>rc4</option><option>rc5</option></select></label>
+<form class="row" id="reset"><label>Сборка<select id="version"><option>stable</option><option>web</option><option>manual</option><option>retest</option><option>sql</option><option>rest</option><option>api</option><option>data</option><option>events</option><option>ui</option><option>rc1</option><option>rc2</option><option>rc3</option><option>rc4</option><option>rc5</option></select></label>
 <label>Начальные данные<select id="demo"><option value="yes">Демо с историей</option><option value="no">Чистые счета</option></select></label>
 <button class="danger">Создать / сбросить</button></form>
 <form class="row" id="seed"><label>Архивных переводов<input id="n" type="number" value="100" min="1" max="5000" required></label><button>Добавить в историю</button></form>
@@ -61,7 +61,7 @@ th{position:sticky;top:0;background:#f1f5fb;color:#50627e}td,th{padding:10px 13p
 <p>Перевод часов затрагивает сессии, коды и отложенные платежи. Вернуть часы к началу можно сбросом набора.</p>
 <form id="advance" class="row"><label>Сдвиг в секундах<input id="seconds" type="number" min="1" max="31536000" value="301" required></label><button>Перевести часы вперёд</button></form>
 <p class="sub">Повтор отправляет прежнее событие с тем же идентификатором. Выбери завершённый перевод, созданный в банке.</p>
-<form id="repeat" class="row"><label>Номер перевода<input id="transfer" placeholder="TR-…" required></label><button>Повторить событие</button></form></section>
+<form id="repeat" class="row"><label>Номер перевода<input id="transfer" placeholder="ID из карточки перевода" required></label><button>Повторить событие</button></form></section>
 </div>
 <section class="log"><div class="line"><h2>Наблюдения</h2><div class="row"><button id="codes">Коды подтверждения</button><button id="notifications">Уведомления</button></div></div>
 <form id="traces" class="row"><label>Трасса<input id="trace" placeholder="Все события или точный trace_id"></label><button class="primary">Показать события</button></form>

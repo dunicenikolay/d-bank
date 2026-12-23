@@ -91,7 +91,7 @@ def read_session(token, lab, kind="access"):
         if session["lab"] == lab:
             with db() as c:
                 row = c.execute(
-                    """SELECT u.*,l.generation,
+                    """SELECT u.*,l.generation,l.version AS lab_version,
                     EXTRACT(EPOCH FROM clock_timestamp()) + l.offset_seconds AS ts
                     FROM users u JOIN labs l ON u.lab_id=l.id
                     WHERE u.lab_id=%s AND u.login=%s""",

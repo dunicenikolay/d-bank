@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowDownUp, ArrowRight, Bell, CalendarDays, ChevronRight, CircleCheck, Download, Ellipsis, History, LogOut, Mail, Plus, Search, Settings, Smartphone, Star, Trash2, Users, Wallet } from 'lucide-react'
-import { api, download, params, post, type Account, type Channel, type Collection, type Health, type Notice, type Template, type TemplateDraft, type Transfer, type User } from './api'
+import { ApiError, api, download, params, post, type Account, type Channel, type Collection, type Notice, type Template, type TemplateDraft, type Transfer, type User } from './api'
 import { amountLabel, BalanceCard, Empty, ErrorNote, fullDate, initials, Loading, Modal, money, moneyInput, PageTitle, Pager, parseMoney, roles, Status, TransferList, useResource } from './ui'
 
 type AccountsData = { data?: Collection<Account>; error?: unknown; loading: boolean }
 type Update = (message: string) => void
 
-export function Dashboard({ user, accounts, revision, onSelect }: { user: User; accounts: AccountsData; revision: number; onSelect: (id: string) => void }) {
+export function Dashboard({ user, accounts, revision, onSelect, wholeRubles }: { user: User; accounts: AccountsData; revision: number; onSelect: (id: string) => void; wholeRubles: boolean }) {
   const client = user.role === 'client'
   const history = useResource<Collection<Transfer>>('/history?size=5', revision)
   const myAccounts = accounts.data?.items.filter(account => account.status !== 'CLOSED') ?? []
@@ -22,7 +22,7 @@ export function Dashboard({ user, accounts, revision, onSelect }: { user: User; 
         <div className="section-heading"><div><h2>Мои счета</h2>{accounts.data && <span className="heading-count">{myAccounts.length}</span>}</div><a href="#accounts" className="text-button">Все счета <ChevronRight size={17} /></a></div>
         <ErrorNote error={accounts.error} />
         {accounts.loading && !accounts.data ? <Loading /> : <div className="cards-grid">
-          {myAccounts.slice(0, 3).map((account, index) => <BalanceCard key={account.id} account={account} index={index} />)}
+          {myAccounts.slice(0, 3).map((account, index) => <BalanceCard key={account.id} account={account} index={index} wholeRubles={wholeRubles} />)}
           {myAccounts.length < 3 && <a className="new-card" href="#accounts"><span><Plus size={22} /></span>Открыть счёт</a>}
         </div>}
       </section>
@@ -130,15 +130,16 @@ export function Accounts({ user, accounts, revision, updated }: { user: User; ac
 
 const historyInitial = { q: '', status: '', from_date: '', to_date: '', min_amount: '', max_amount: '', sort: 'newest' }
 
-export function HistoryPage({ user, accounts, revision, onSelect }: { user: User; accounts: Account[]; revision: number; onSelect: (id: string) => void }) {
+export function HistoryPage({ user, accounts, revision, onSelect, version }: { user: User; accounts: Account[]; revision: number; onSelect: (id: string) => void; version?: string }) {
   const [draft, setDraft] = useState(historyInitial)
   const [filters, setFilters] = useState({})
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(false)
   const [filterError, setFilterError] = useState<unknown>(null)
   const [exportError, setExportError] = useState<unknown>(null)
+  const [retry, setRetry] = useState(0)
   const size = 10
-  const history = useResource<Collection<Transfer>>(`/history${params({ ...filters, page, size })}`, revision)
+  const history = useResource<Collection<Transfer>>(`/history${params({ ...filters, page, size })}`, revision + retry)
 
   function setField(key: keyof typeof historyInitial, value: string) {
     setDraft(previous => ({ ...previous, [key]: value }))
@@ -153,7 +154,7 @@ export function HistoryPage({ user, accounts, revision, onSelect }: { user: User
       return
     }
     setFilterError(null)
-    setPage(1)
+    if (version !== 'ui') setPage(1)
     setFilters({ ...draft, q: draft.q.trim(), min_amount: min, max_amount: max })
   }
 
@@ -181,7 +182,7 @@ export function HistoryPage({ user, accounts, revision, onSelect }: { user: User
       <button className="btn btn-outline" type="button" disabled={busy} onClick={() => void exportHistory()}><Download size={18} /> Скачать CSV</button>
     </PageTitle>
     <ErrorNote error={exportError} />
-    <form className="panel history-filters" aria-label="Фильтры истории" onSubmit={apply}>
+    <form className={`panel history-filters${version === 'web' ? ' history-filters-wide' : ''}`} aria-label="Фильтры истории" onSubmit={apply}>
       <div className="filter-fields">
         <label className="history-search">Поиск<span className="input-icon"><Search size={17} /><input type="search" name="q" placeholder="ID перевода или счёт получателя" value={draft.q} onChange={event => setField('q', event.target.value)} /></span></label>
         <label>Статус<select name="status" value={draft.status} onChange={event => setField('status', event.target.value)}><option value="">Все статусы</option><option value="COMPLETED">Выполнен</option></select></label>
@@ -197,13 +198,14 @@ export function HistoryPage({ user, accounts, revision, onSelect }: { user: User
     <section className="panel history-panel">
       <div className="panel-head"><div><h2>Операции</h2>{history.data && <p>Найдено: {history.data.total}</p>}</div></div>
       <ErrorNote error={history.error} />
+      {history.error instanceof ApiError && history.error.status === 503 && <div className="panel-head"><button type="button" className="btn btn-soft" onClick={() => setRetry(previous => previous + 1)}>Повторить</button></div>}
       {history.loading && !history.data ? <Loading /> : history.data && (history.data.items.length ? <TransferList items={history.data.items} user={user} accounts={accounts} onSelect={onSelect} /> : <Empty icon={History} title="Операции не найдены" />)}
       {history.data && <Pager page={page} size={size} total={history.data.total} onPage={setPage} />}
     </section>
   </>
 }
 
-export function Templates({ revision, updated, onUse }: { revision: number; updated: Update; onUse: (template: Template) => void }) {
+export function Templates({ revision, updated, onUse, version }: { revision: number; updated: Update; onUse: (template: Template) => void; version?: string }) {
   const [favorite, setFavorite] = useState(false)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
@@ -212,8 +214,6 @@ export function Templates({ revision, updated, onUse }: { revision: number; upda
   const [error, setError] = useState<unknown>(null)
   const [working, setWorking] = useState('')
   const size = 9
-  const health = useResource<Health>('/health', revision, true)
-  const version = health.data?.version
   const displayAllFavorites = version === 'rc4' || version === 'rc5'
   const templates = useResource<Collection<Template>>(`/templates${params({ q: search.trim(), favorite: favorite && !displayAllFavorites ? true : undefined, sort, page, size })}`, revision)
 

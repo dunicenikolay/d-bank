@@ -63,7 +63,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="D-Bank · учебный интернет-банк",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
     description="Все суммы в копейках, время UTC. Войдите через /api/v1/auth/login. В Authorize вставьте access_token. Для своего набора передавайте X-Lab-Id. Служебные методы требуют отдельный X-Lab-Key.",
     docs_url=None,

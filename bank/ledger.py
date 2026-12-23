@@ -75,6 +75,14 @@ class Ledger(rpc.LedgerServicer):
         except RedisError:
             _abort(context, 503, "SESSION_SERVICE_UNAVAILABLE", "Хранилище сессий временно недоступно")
 
+    def Get(self, message, context):
+        return self._run(
+            context,
+            lambda user, trace: _transfer(
+                payments.get_transfer(identifier.validate_python(message.id), user)
+            ),
+        )
+
     def Quote(self, message, context):
         return self._run(
             context, lambda user, trace: pb.QuoteResponse(**payments.quote(user, trace, _input(message)))

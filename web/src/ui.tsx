@@ -49,11 +49,12 @@ export function Brand({ light = false }: { light?: boolean }) {
   </span>
 }
 
-export function BalanceCard({ account, index = 0 }: { account: Account; index?: number }) {
+export function BalanceCard({ account, index = 0, wholeRubles = false }: { account: Account; index?: number; wholeRubles?: boolean }) {
+  const available = wholeRubles ? Math.trunc(account.available / 100) * 100 : account.available
   return <article className={`balance-card balance-card-${index % 2}`} data-testid="account-card">
     <div className="card-art" aria-hidden="true"><i /><i /><i /><i /><i /></div>
     <div className="balance-card-top"><span><span className="card-icon"><Landmark size={17} /></span>{account.title}</span><span className="card-id">{account.id}</span></div>
-    <div className="balance-card-bottom"><span>Доступный остаток</span><strong>{amountLabel(account.available)} <small>₽</small></strong></div>
+    <div className="balance-card-bottom"><span>Доступный остаток</span><strong>{amountLabel(available)} <small>₽</small></strong></div>
   </article>
 }
 

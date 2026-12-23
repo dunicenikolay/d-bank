@@ -43,7 +43,23 @@ Lab = Annotated[str, Depends(lab_id)]
 
 
 class Reset(Input):
-    version: Literal["stable", "rc1", "rc2", "rc3", "rc4", "rc5"] = "stable"
+    version: Literal[
+        "stable",
+        "web",
+        "manual",
+        "retest",
+        "sql",
+        "rest",
+        "api",
+        "data",
+        "events",
+        "ui",
+        "rc1",
+        "rc2",
+        "rc3",
+        "rc4",
+        "rc5",
+    ] = "stable"
     demo: StrictBool = False
 
 
@@ -96,6 +112,18 @@ def generate(c, lab, count):
           WHERE lab_id=%s AND trace_id LIKE %s AND p.delta<>0""",
         (lab, "seed-" + ref + "-%"),
     )
+    if lab_info(c, lab)["version"] == "sql":
+        # Архивные аномалии нужны только в наборе SQL. Новые переводы проводятся штатно.
+        c.execute(
+            """DELETE FROM ledger_entries WHERE lab_id=%s AND entry_type='CREDIT'
+               AND transfer_id=ANY(%s)""",
+            (lab, [f"TR-{ref}-{i}" for i in range(7, count + 1, 97)]),
+        )
+        c.execute(
+            """UPDATE ledger_entries SET delta=delta+1 WHERE lab_id=%s AND entry_type='DEBIT'
+               AND transfer_id=ANY(%s)""",
+            (lab, [f"TR-{ref}-{i}" for i in range(12, count + 1, 97)]),
+        )
     integrations.seed(c, lab, rows)
 
 

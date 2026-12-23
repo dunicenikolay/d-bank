@@ -3,6 +3,7 @@ syntax = "proto3";
 package dbank.ledger;
 
 service Ledger {
+  rpc Get(TransferRef) returns (Transfer);
   rpc Quote(TransferInput) returns (QuoteResponse);
   rpc Create(CreateRequest) returns (CreateResponse);
   rpc Confirm(ConfirmRequest) returns (Transfer);

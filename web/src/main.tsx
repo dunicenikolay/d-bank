@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownUp, ArrowRight, ArrowUpRight, Bell, BookOpen, ChevronDown, ChevronRight, CircleHelp, Eye, EyeOff, FlaskConical, History, House, Landmark, LogOut, Settings, Shield, Star, Users, Wallet } from 'lucide-react'
-import { labId, login, logout, session, subscribeSession, type Account, type Collection, type Session, type Template, type User } from './api'
+import { labId, login, logout, session, subscribeSession, type Account, type Collection, type Health, type Session, type Template, type User } from './api'
 import { Accounts, Dashboard, HistoryPage, Notifications, SettingsPage, Templates } from './pages'
 import { TransferModal, Transfers } from './transfers'
 import { Customers } from './customers'
@@ -166,6 +166,8 @@ function Workspace({ value }: { value: Session }) {
   const [leaving, setLeaving] = useState(false)
   const [refresh] = useState(() => () => setRevision(previous => previous + 1))
   const profile = useResource<User>('/me', revision)
+  const { data: health } = useResource<Health>('/health', revision, true)
+  const version = health?.version
   const user = profile.data ?? value.user
   const client = user.role === 'client'
   const pages = client ? clientPages : staffPages
@@ -196,7 +198,7 @@ function Workspace({ value }: { value: Session }) {
   }
 
   function useTemplate(value: Template) {
-    setTemplate(value)
+    setTemplate(version === 'ui' ? { ...value, amount: 0 } : value)
     location.hash = 'transfers'
   }
 
@@ -231,18 +233,18 @@ function Workspace({ value }: { value: Session }) {
         </div>
       </header>
       <main className="bank-main" id="bank-main" tabIndex={-1}>
-        {page === 'home' && <Dashboard user={user} accounts={accounts} revision={revision} onSelect={setTransferId} />}
+        {page === 'home' && <Dashboard user={user} accounts={accounts} revision={revision} onSelect={setTransferId} wholeRubles={version === 'web'} />}
         {page === 'accounts' && <Accounts user={user} accounts={accounts} revision={revision} updated={updated} />}
         {page === 'customers' && !client && <Customers user={user} revision={revision} updated={updated} />}
         {page === 'transfers' && <Transfers user={user} accounts={myAccounts} accountsLoading={accounts.loading && !accounts.data} revision={revision} onSelect={setTransferId} updated={updated} template={template} clearTemplate={() => setTemplate(null)} />}
-        {page === 'history' && <HistoryPage user={user} accounts={myAccounts} revision={revision} onSelect={setTransferId} />}
-        {page === 'templates' && client && <Templates revision={revision} updated={updated} onUse={useTemplate} />}
+        {page === 'history' && <HistoryPage user={user} accounts={myAccounts} revision={revision} onSelect={setTransferId} version={version} />}
+        {page === 'templates' && client && <Templates revision={revision} updated={updated} onUse={useTemplate} version={version} />}
         {page === 'notifications' && client && <Notifications revision={revision} onSelect={setTransferId} />}
         {page === 'settings' && (profile.data ? <SettingsPage user={profile.data} updated={updated} onLogout={exit} /> : profile.error ? <ErrorNote error={profile.error} /> : <Loading />)}
         <footer className="bank-footer"><span>© D‑Bank</span><a href={labUrl}><CircleHelp size={15} /> Учебная среда</a></footer>
       </main>
     </div>
-    {transferId && <TransferModal key={transferId} id={transferId} user={user} accounts={myAccounts} revision={revision} close={() => setTransferId(null)} updated={updated} />}
+    {transferId && <TransferModal key={transferId} id={transferId} user={user} accounts={myAccounts} revision={revision} close={() => setTransferId(null)} updated={updated} version={version} />}
     {toast && <div className="toast" role="status"><span>✓</span> {toast}</div>}
   </div>
 }
